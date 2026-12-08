@@ -1,0 +1,104 @@
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Users Service - Instance 1
+  user-service:
+    build: ./backend
+    environment:
+      - SERVICE_NAME=users-instance-1
+      - SERVER_PORT=8081
+    ports:
+      - "8081:8081"
+
+  # Users Service - Instance 2
+  user-service-2:
+    build: ./backend
+    environment:
+      - SERVICE_NAME=users-instance-2
+      - SERVER_PORT=8081
+
+  # Products Service
+  product-service:
+    build: ./backend
+    environment:
+      - SERVICE_NAME=products
+      - SERVER_PORT=8082
+    ports:
+      - "8082:8082"
+
+  # Orders Service
+  order-service:
+    build: ./backend
+    environment:
+      - SERVICE_NAME=orders
+      - SERVER_PORT=8083
+    ports:
+      - "8083:8083"
+
+  # API Gateway
+  gateway:
+    build: ./gateway
+    depends_on:
+      redis:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      user-service-2:
+        condition: service_started
+      product-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - USER_SERVICE_URLS=http://user-service:8081,http://user-service-2:8081
+      - PRODUCT_SERVICE_URLS=http://product-service:8082
+      - ORDER_SERVICE_URLS=http://order-service:8083
+      - RATE_LIMIT_USER_MAX=20
+      - RATE_LIMIT_IP_MAX=40
+      - RATE_LIMIT_WINDOW_SECONDS=60
+      - LOAD_BALANCING_STRATEGY=ROUND_ROBIN
+      - SERVER_PORT=8080
+    ports:
+      - "8085:8080"
+
+  # Dashboard
+  dashboard:
+    build: ./dashboard
+    depends_on:
+      - gateway
+    ports:
+      - "5173:80"
+
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - gateway
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
