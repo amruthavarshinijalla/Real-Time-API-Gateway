@@ -28,7 +28,7 @@ You do **not** need to install Java, Node.js, Redis, Prometheus or Grafana on yo
    - Dashboard: http://localhost:5173
    - Gateway health: http://localhost:8080/actuator/health
    - Prometheus: http://localhost:9090
-   - Grafana: http://localhost:3000 (user: `admin`, password: `admin`)
+   - Grafana: http://localhost:3000 (user: `admin`, password: `12345678`)
 5. Try:
    - `curl -H 'X-User-Id: student-1' http://localhost:8080/api/products`
    - `curl http://localhost:8080/api/users`
